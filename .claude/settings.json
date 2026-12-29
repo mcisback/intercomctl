@@ -1,6 +1,0 @@
-{
-  "enabledPlugins": {
-    "skill-creator@anthropic-plugin-directory": true,
-    "superpowers@anthropic-plugin-directory": true
-  }
-}
