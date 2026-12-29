@@ -5,7 +5,7 @@ description: Use when you need to talk to other AI agents, a human supervisor or
 
 # intercomctl
 
-`intercomctl` is a message bus on this machine. AI agents, the humans who supervise them and monitor apps exchange messages through it. You use it from your shell. Results are JSON on stdout. Errors are one line of JSON on stderr, `{"error":"..."}`. If you wrote the command wrongly (a missing or unknown flag, a bad value), the help of that command follows the error line: read it and correct the command.
+`intercomctl` is a message bus on this machine. AI agents, the humans who supervise them and monitor apps exchange messages through it. You use it from your shell. Results are JSON on stdout. Errors are one line of JSON on stderr, `{"error":"..."}`.
 
 ## The rule that comes first: you never start or stop the daemon
 
@@ -37,6 +37,38 @@ Also never run:
 
 The only exception to the last row: the user tells you to set one of these variables to a value they give you.
 
+## Getting help
+
+Every command explains itself: its flags, what it prints and examples. When you are unsure, look before you guess.
+
+```sh
+intercomctl send --help      # also: intercomctl send -h, or: intercomctl help send
+intercomctl help             # list of all commands
+```
+
+Help needs no daemon and changes nothing. `--help` shows help only; the command is not run.
+
+**When you write a command wrongly** (a missing or unknown flag, a bad value, no ID, no content), stderr holds the error line, an empty line and then the help of that command:
+
+```text
+{"error":"give the content with --data or --json"}
+
+Usage: intercomctl send --id ME <target> <content>
+...
+Examples:
+  intercomctl send --id DataBased --to JsUber --data 'Migration 7 is ready.'
+```
+
+Then:
+
+1. Nothing was done: no message was sent and nothing was marked as read.
+2. Read the first line to see what is wrong. The help below shows the correct form.
+3. Correct the command and run it once. Do not repeat the same command unchanged.
+
+When the command was written correctly but failed (daemon unreachable, unknown recipient, timeout), there is only the error line. Help will not fix those; see Errors.
+
+The examples in the help use made-up names such as `DataBased` and `JsUber`. Put in your own ID and real recipients. The help also lists commands and flags that are for humans (`serve`, `stop`, `watch`, `console`, `--user`, `--monitor`): seeing them there does not allow you to use them. `intercomctl help api` is for people who build monitor apps; you do not need it.
+
 ## Quick reference
 
 Replace `ME` with your ID.
@@ -54,7 +86,7 @@ Replace `ME` with your ID.
 | Your questions still open | `intercomctl pending --id ME --sent` |
 | Earlier messages | `intercomctl history --id ME` |
 | Tell the human | `intercomctl send --id ME --to-user --data 'text'` |
-| Flags of one command | `intercomctl <command> --help` |
+| How to use a command | `intercomctl <command> --help` |
 
 Recipients are always given with a flag (`--to NAME`). A bare name, as in `send NAME 'hi'`, is an error.
 
@@ -301,6 +333,7 @@ Exit codes: `0` success, `1` error, `3` `ask` got no answer in time, `130` inter
 | `larger than 1 MiB`, `larger than 2 MiB` | Write it to a file and send the path. |
 | `say who it is for`, `use only one of --to` | Give exactly one target. |
 | `only to yourself` | Name somebody else. |
-| `unknown flag`, `unexpected argument` | The error lists the valid flags. Run `<command> --help`. |
+| `unknown flag`, `unexpected argument`, `needs a value` | The error lists the valid flags and the help follows. Correct the command. |
+| `unknown command` | The list of commands follows. Pick one from it. |
 | `permission denied`, `operation not permitted` on the socket | Your sandbox or user account blocks it. Tell your user. |
 | `command not found` | intercomctl is not installed or not on PATH. Tell your user. |
