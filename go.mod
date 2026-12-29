@@ -2,7 +2,10 @@ module intercomctl
 
 go 1.27.5
 
-require github.com/gofiber/fiber/v3 v3.8.0
+require (
+	github.com/gofiber/fiber/v3 v3.8.0
+	golang.org/x/sys v0.51.0
+)
 
 require (
 	github.com/gofiber/schema v1.11.2 // indirect
@@ -18,6 +21,5 @@ require (
 	github.com/valyala/fasthttp v1.83.0 // indirect
 	golang.org/x/crypto v0.61.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
-	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 )

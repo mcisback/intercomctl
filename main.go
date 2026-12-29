@@ -1,5 +1,3 @@
-//go:build unix
-
 // Command intercomctl is a message bus for AI agents, humans and monitor apps.
 package main
 

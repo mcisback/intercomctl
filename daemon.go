@@ -1,5 +1,3 @@
-//go:build unix
-
 package main
 
 import (
@@ -75,9 +73,9 @@ func acquireLock(path string) (*os.File, int, error) {
 	if err != nil {
 		return nil, 0, fmt.Errorf("open the lock file: %w", err)
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if busy, err := tryLock(f); err != nil {
 		defer f.Close()
-		if !errors.Is(err, syscall.EWOULDBLOCK) {
+		if !busy {
 			return nil, 0, fmt.Errorf("lock %s: %w; use a directory on a local file system", path, err)
 		}
 		// The holder may not have written its PID yet.
@@ -122,16 +120,13 @@ func listenUnix(path string) (net.Listener, error) {
 			return nil, fmt.Errorf("remove the stale socket: %w", err)
 		}
 	}
-	// No moment in which others could connect before the mode is set.
-	old := syscall.Umask(0o177)
-	ln, err := net.Listen("unix", path)
-	syscall.Umask(old)
+	ln, err := listenPrivate(path)
 	if err != nil {
 		return nil, fmt.Errorf("listen on %s: %w", path, err)
 	}
 	// serve removes the file itself, last, because stop waits for that.
 	ln.(*net.UnixListener).SetUnlinkOnClose(false)
-	if err := os.Chmod(path, mode); err != nil {
+	if err := setSocketMode(path, mode); err != nil {
 		ln.Close()
 		return nil, fmt.Errorf("set the socket mode: %w", err)
 	}
@@ -303,7 +298,7 @@ func spawn(dir, tcp string) (*child, error) {
 	cmd := exec.Command(exe, args...)
 	cmd.Env = append(os.Environ(), envDetached+"=1")
 	cmd.Stdout, cmd.Stderr = logFile, logFile // a nil Stdin is /dev/null
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	cmd.SysProcAttr = detachedProcess()
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start the daemon: %w; run 'intercomctl serve' instead", err)
 	}

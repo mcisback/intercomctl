@@ -1,5 +1,3 @@
-//go:build unix
-
 package main
 
 import (
@@ -78,8 +76,7 @@ func printJSON(v any) error {
 
 func colors() painter {
 	_, off := os.LookupEnv("NO_COLOR")
-	fi, err := os.Stdout.Stat()
-	return painter(!off && err == nil && fi.Mode()&os.ModeCharDevice != 0)
+	return painter(!off && colorTerminal(os.Stdout))
 }
 
 func (in *invocation) format(def string, other string) (string, error) {
@@ -190,7 +187,7 @@ func (in *invocation) content() (json.RawMessage, error) {
 		}
 		text = string(b)
 		if !isJSON {
-			text = strings.TrimSuffix(text, "\n")
+			text = trimNewline(text)
 		}
 	}
 	// Encoding would silently replace invalid bytes, so refuse them first.
