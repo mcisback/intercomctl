@@ -145,18 +145,6 @@ intercomctl help api           HTTP API for monitor developers
 	return b.String()
 }
 
-func commandHelp(c command) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "intercomctl %s\n%s\n", c.usage, c.summary)
-	if len(c.flags) > 0 {
-		b.WriteString("\nFlags:\n")
-	}
-	for _, f := range c.flags {
-		fmt.Fprintf(&b, "  --%-13s %s\n  %-15s e.g. %s\n", f.name, f.help, "", f.example)
-	}
-	return b.String()
-}
-
 const apiHelp = `HTTP API of intercomctl
 
 Served on the Unix socket, and on TCP when started with --tcp. Over TCP send
@@ -211,6 +199,16 @@ Message:
   are omitted when empty.
 `
 
+// usageError is a command that was written wrongly. Its help is printed after
+// the error.
+type usageError struct {
+	err  error
+	help string
+}
+
+func (e *usageError) Error() string { return e.err.Error() }
+func (e *usageError) Unwrap() error { return e.err }
+
 // dispatch runs one command line.
 func dispatch(args []string) error {
 	list := commands()
@@ -238,15 +236,24 @@ func dispatch(args []string) error {
 		}
 		p, err := parseArgs(c.name, c.flags, rest)
 		if err != nil {
-			return err
+			return &usageError{err, commandHelp(c)}
 		}
 		if p.help {
 			_, err := io.WriteString(os.Stdout, commandHelp(c))
 			return err
 		}
-		return c.run(&invocation{args: p, ctx: context.Background()})
+		in := &invocation{args: p, ctx: context.Background()}
+		err = c.run(in)
+		// Whatever fails before the command starts its work is a mistake in how
+		// it was called, except for content that is merely too big.
+		var ae *apiError
+		tooBig := errors.As(err, &ae) && ae.status == 413 || err != nil && err.Error() == msgTooLarge
+		if err != nil && !in.started && !tooBig {
+			return &usageError{err, commandHelp(c)}
+		}
+		return err
 	}
-	return fmt.Errorf("unknown command %q; run 'intercomctl help' for the list of commands", name)
+	return &usageError{fmt.Errorf("unknown command %q; run 'intercomctl help' for the list of commands", name), usage(list)}
 }
 
 // run executes a command line and returns the exit code. Errors are one line of
@@ -283,6 +290,10 @@ func run(args []string) (code int) {
 		return 3
 	default:
 		report(err.Error())
+		var wrong *usageError
+		if errors.As(err, &wrong) {
+			fmt.Fprint(os.Stderr, "\n"+wrong.help)
+		}
 		return 1
 	}
 }

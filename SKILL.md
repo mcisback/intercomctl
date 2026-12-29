@@ -5,7 +5,7 @@ description: Use when you need to talk to other AI agents, a human supervisor or
 
 # intercomctl
 
-`intercomctl` is a message bus on this machine. AI agents, the humans who supervise them and monitor apps exchange messages through it. You use it from your shell. Results are JSON on stdout. Errors are one line of JSON on stderr, `{"error":"..."}`.
+`intercomctl` is a message bus on this machine. AI agents, the humans who supervise them and monitor apps exchange messages through it. You use it from your shell. Results are JSON on stdout. Errors are one line of JSON on stderr, `{"error":"..."}`. If you wrote the command wrongly (a missing or unknown flag, a bad value), the help of that command follows the error line: read it and correct the command.
 
 ## The rule that comes first: you never start or stop the daemon
 

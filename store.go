@@ -534,8 +534,8 @@ func (s *Store) Send(req SendRequest) (SendResponse, error) {
 	if err != nil {
 		return none, err
 	}
-	if req.Action != "" && !actionPattern.MatchString(req.Action) {
-		return none, errf(400, "invalid action %q: use up to 64 lower-case letters, digits, dots, dashes or underscores", req.Action)
+	if err := checkAction(req.Action); err != nil {
+		return none, err
 	}
 
 	modes := 0

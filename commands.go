@@ -33,8 +33,9 @@ const (
 
 // invocation is one run of a command.
 type invocation struct {
-	args parsed
-	ctx  context.Context // cancelled by Ctrl-C once interruptible was called
+	args    parsed
+	ctx     context.Context // cancelled by Ctrl-C once interruptible was called
+	started bool            // the arguments were accepted and the work began
 }
 
 // interruptible turns Ctrl-C into a cancelled context. It is not done earlier so
@@ -55,6 +56,7 @@ func (in *invocation) interruptible() {
 }
 
 func (in *invocation) client() (*client, error) {
+	in.started = true
 	in.interruptible()
 	return newClient()
 }
@@ -215,6 +217,9 @@ func (in *invocation) outgoing() (SendRequest, identity, error) {
 	}
 	data, err := in.content()
 	if err != nil {
+		return SendRequest{}, who, err
+	}
+	if err := checkAction(in.args.get("action")); err != nil {
 		return SendRequest{}, who, err
 	}
 	return SendRequest{
@@ -680,6 +685,9 @@ func cmdRegister(in *invocation) error {
 				roles = append(roles, r)
 			}
 		}
+		if _, err := cleanRoles(roles); err != nil {
+			return err
+		}
 		req.Roles = &roles
 	}
 	cl, err := in.client()
@@ -716,6 +724,7 @@ func cmdServe(in *invocation) error {
 			return errors.New("--tcp needs an address such as 127.0.0.1:7700")
 		}
 	}
+	in.started = true
 	if !in.args.has("detach") {
 		return serve(tcp)
 	}
@@ -761,14 +770,18 @@ func cmdStop(in *invocation) error {
 }
 
 // cmdAgentInstructions needs no daemon.
-func cmdAgentInstructions(*invocation) error {
+func cmdAgentInstructions(in *invocation) error {
+	in.started = true
 	if _, err := os.Stdout.WriteString(agentInstructions); err != nil {
 		return fmt.Errorf("cannot write the output: %v; check where stdout goes and run the command again", err)
 	}
 	return nil
 }
 
-func cmdVersion(*invocation) error { return emit([]byte(version)) }
+func cmdVersion(in *invocation) error {
+	in.started = true
+	return emit([]byte(version))
+}
 
 // view is the live view shared by watch and console.
 type view struct {

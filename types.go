@@ -164,6 +164,13 @@ func validateID(id string) error {
 	return nil
 }
 
+func checkAction(action string) error {
+	if action != "" && !actionPattern.MatchString(action) {
+		return errf(400, "invalid action %q: use up to 64 lower-case letters, digits, dots, dashes or underscores", action)
+	}
+	return nil
+}
+
 const (
 	msgTooLarge     = "the content is larger than 1 MiB; write it to a file and send the path"
 	msgBodyTooLarge = "the request is larger than 2 MiB once JSON-encoded; write it to a file and send the path"

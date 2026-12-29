@@ -146,7 +146,8 @@ func (b *bus) fail(code int, phrase string, args ...string) {
 func (b *bus) check(r result, code int, phrase string, args []string) {
 	b.t.Helper()
 	var e errorBody
-	if r.code != code || r.out != "" || strings.Count(r.err, "\n") != 1 || json.Unmarshal([]byte(r.err), &e) != nil || !strings.Contains(e.Error, phrase) {
+	line, help, _ := strings.Cut(r.err, "\n")
+	if r.code != code || r.out != "" || (help != "" && !strings.HasPrefix(help, "\n")) || json.Unmarshal([]byte(line), &e) != nil || !strings.Contains(e.Error, phrase) {
 		b.t.Errorf("%v: exit %d, stdout %q, stderr %q; want exit %d and %q", args, r.code, r.out, r.err, code, phrase)
 	}
 }
@@ -1008,6 +1009,71 @@ func TestAgentInstructions(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(b.dir); len(entries) != 0 {
 		t.Error("files were created:", entries)
+	}
+}
+
+func TestWrongCallsPrintHelp(t *testing.T) {
+	b := newBus(t) // no daemon: none of these may get that far
+	help := func(r result, name string) {
+		t.Helper()
+		line, rest, _ := strings.Cut(r.err, "\n")
+		if r.code != 1 || r.out != "" || !strings.HasPrefix(line, `{"error":`) ||
+			!strings.HasPrefix(rest, "\nUsage: intercomctl "+name) || !strings.Contains(rest, "\nFlags:\n") || !strings.Contains(rest, "\nExamples:\n") {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", name, r.code, r.out, r.err)
+		}
+	}
+	for _, name := range []string{"send", "ask", "reply", "broadcast", "send-to-monitor", "register", "unregister", "read", "pending", "history", "console"} {
+		help(b.run(name), name)
+	}
+	for _, c := range commands() {
+		help(b.run(c.name, "--nope"), c.name)
+	}
+	for _, args := range [][]string{
+		{"send", "--id", "Ann"},
+		{"send", "--id", "Ann", "--data", "x"},
+		{"send", "--id", "Ann", "--to", "Bob", "--data", "x", "--action", "No Good"},
+		{"register", "--agent", "Ann", "--roles", "a b"},
+		{"reply", "--id", "Ann", "--data", "x"},
+		{"read", "--id", "Ann", "--wait", "soon"},
+		{"who", "--format", "xml"},
+		{"watch", "--last", "many"},
+		{"serve", "--tcp="},
+	} {
+		help(b.run(args...), args[0])
+	}
+	if r := b.run("nope"); r.code != 1 || !strings.Contains(r.err, "\nCommands:\n") {
+		t.Error(r.err)
+	}
+
+	// A well-formed command that fails gets the error line alone.
+	for _, args := range [][]string{{"send", "--id", "Ann", "--to", "Bob", "--data", "x"}, {"who"}, {"read", "--id", "Ann"}} {
+		if r := b.run(args...); r.code != 1 || strings.Count(r.err, "\n") != 1 {
+			t.Errorf("%v: %q", args, r.err)
+		}
+	}
+	if r := b.exec(strings.Repeat("a", maxData+1), "send", "--id", "Ann", "--to", "Bob", "--data", "-"); strings.Count(r.err, "\n") != 1 {
+		t.Errorf("help for oversized content: %.200q", r.err)
+	}
+}
+
+func TestEveryCommandHasHelp(t *testing.T) {
+	b := newBus(t)
+	for _, c := range commands() {
+		out := b.ok(c.name, "--help")
+		if !strings.HasPrefix(out, "Usage: intercomctl "+c.name) || b.ok(c.name, "-h") != out || b.ok("help", c.name) != out || len(commandDocs[c.name].examples) == 0 {
+			t.Errorf("%s:\n%s", c.name, out)
+		}
+		// Every example must use flags that exist. The parser stops at
+		// --help after checking what comes before it.
+		for _, example := range commandDocs[c.name].examples {
+			line := example[strings.Index(example, "intercomctl "):]
+			line, redirect, _ := strings.Cut(line, " > ")
+			cmd := exec.Command("sh", "-c", strings.Replace(line, "intercomctl", binary, 1)+" --help")
+			cmd.Env = b.env
+			if got, err := cmd.CombinedOutput(); err != nil || !strings.HasPrefix(string(got), "Usage: intercomctl "+c.name) {
+				t.Errorf("example %q %q: %v: %s", example, redirect, err, got)
+			}
+		}
 	}
 }
 

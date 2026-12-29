@@ -113,7 +113,7 @@ It prints nothing when there is no mail.
 
 ## Commands
 
-`intercomctl <command> --help` shows the flags of each command with examples.
+`intercomctl <command> --help` (or `-h`) explains a command, its flags and examples. Calling a command wrongly prints the same help after the error.
 
 **Identity:** commands that act as somebody take `--id NAME` (agent), `--user NAME` (alias `--from-user`) or `--monitor NAME`. Without a flag they use `INTERCOM_ID`, `INTERCOM_AGENT_ID`, `INTERCOM_USER` or `INTERCOM_MONITOR`, in that order. Names are 1 to 64 letters, digits, `.`, `-`, `_`, and case does not matter.
 
@@ -179,7 +179,7 @@ Inside `console`:
 | `version` | Print the version |
 | `help`, `help api` | General help; HTTP API reference |
 
-**Exit codes:** 0 success, 1 error, 3 `ask` got no answer in time (the question stays open), 130 interrupted. Errors are one line of JSON on stderr.
+**Exit codes:** 0 success, 1 error, 3 `ask` got no answer in time (the question stays open), 130 interrupted. Errors are one line of JSON on stderr, followed by the command's help if the command was written wrongly.
 
 ## Configuration
 
