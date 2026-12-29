@@ -760,6 +760,14 @@ func cmdStop(in *invocation) error {
 	return printJSON(map[string]bool{"stopped": true})
 }
 
+// cmdAgentInstructions needs no daemon.
+func cmdAgentInstructions(*invocation) error {
+	if _, err := os.Stdout.WriteString(agentInstructions); err != nil {
+		return fmt.Errorf("cannot write the output: %v; check where stdout goes and run the command again", err)
+	}
+	return nil
+}
+
 func cmdVersion(*invocation) error { return emit([]byte(version)) }
 
 // view is the live view shared by watch and console.

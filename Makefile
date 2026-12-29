@@ -7,7 +7,7 @@ BINDIR ?= $(PREFIX)/bin
 
 LDFLAGS := -s -w -X main.version=$(VERSION)
 GOBUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
-SOURCES := $(filter-out %_test.go,$(wildcard *.go)) go.mod go.sum
+SOURCES := $(filter-out %_test.go,$(wildcard *.go)) SKILL.md go.mod go.sum
 
 .PHONY: all build build-all build-macos build-linux build-windows install uninstall test vet clean help
 

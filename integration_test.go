@@ -997,6 +997,20 @@ func TestTCP(t *testing.T) {
 	}
 }
 
+func TestAgentInstructions(t *testing.T) {
+	b := newBus(t) // no daemon
+	want, err := os.ReadFile("SKILL.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := b.ok("agent-instructions"); got != string(want) {
+		t.Error("output differs from SKILL.md")
+	}
+	if entries, _ := os.ReadDir(b.dir); len(entries) != 0 {
+		t.Error("files were created:", entries)
+	}
+}
+
 func TestHelp(t *testing.T) {
 	b := newBus(t)
 	if out := b.ok(); !strings.Contains(out, "send-to-monitor") || b.ok("help") != out || b.ok("-h") != out {

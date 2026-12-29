@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"io"
@@ -13,6 +14,11 @@ import (
 )
 
 var version = "dev"
+
+// agentInstructions is the usage guide for AI agents, a ready-made SKILL.md.
+//
+//go:embed SKILL.md
+var agentInstructions string
 
 type command struct {
 	name    string
@@ -69,6 +75,7 @@ func commands() []command {
 		{"stop", "stop the daemon", "stop", nil, cmdStop},
 		{"status", "show the daemon's state", "status", nil, cmdStatus},
 		{"version", "print the version", "version", nil, cmdVersion},
+		{"agent-instructions", "print the SKILL.md that teaches AI agents this tool", "agent-instructions", nil, cmdAgentInstructions},
 		{"register", "register a participant", "register --agent ID [--roles a,b] | --user ID | --monitor ID", []flagDef{
 			{name: "agent", typ: valueFlag, example: "--agent DataBased", help: "register an agent"},
 			{name: "user", typ: valueFlag, example: "--user Daniel", help: "register a human"},
@@ -119,7 +126,7 @@ func usage(list []command) string {
 	var b strings.Builder
 	b.WriteString("intercomctl: messages between AI agents, humans and monitor apps\n\nUsage: intercomctl <command> [flags]\n\nCommands:\n")
 	for _, c := range list {
-		fmt.Fprintf(&b, "  %-16s %s\n", c.name, c.summary)
+		fmt.Fprintf(&b, "  %-19s %s\n", c.name, c.summary)
 	}
 	b.WriteString(`
 Start the daemon once with: intercomctl serve -d
